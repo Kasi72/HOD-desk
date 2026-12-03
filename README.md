@@ -1,286 +1,168 @@
 # Psychiatry HOD Desk
 
-Psychiatry HOD Desk is a privacy-first Android workspace for a government psychiatry department head. It turns scattered official work into a reviewable, evidence-backed workflow:
+[![Android](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)](https://www.android.com/)
+[![Kotlin](https://img.shields.io/badge/language-Kotlin-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Version](https://img.shields.io/badge/version-3.0.0-blue)](CHANGELOG.md)
+
+**Psychiatry HOD Desk** is an Android workspace for organizing the administrative work of a psychiatry department head. It brings incoming documents, messages, images, and audio into an evidence-linked workflow for reviewing actions, managing tasks, and planning schedules.
+
+The app is designed around local processing and human review. Extracted information is presented for approval; it does not silently become a task or calendar event. This project is an administrative assistant, **not a clinical decision-making system**.
+
+> **Deployment notice:** This project handles potentially sensitive information. A successful build does not constitute approval for clinical or government use. Complete institutional privacy, security, legal, ethics, model-license, and device reviews before any production deployment.
+
+## Contents
+
+- [Highlights](#highlights)
+- [Workflow](#workflow)
+- [Privacy and safety](#privacy-and-safety)
+- [Technology](#technology)
+- [Requirements](#requirements)
+- [Build and test](#build-and-test)
+- [Install on a connected device](#install-on-a-connected-device)
+- [Project layout](#project-layout)
+- [Models](#models)
+- [Versioning and releases](#versioning-and-releases)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Highlights
+
+- **Evidence-first review:** inspect source material and extracted details before approving an action.
+- **Multiple input types:** image and screenshot OCR, audio transcription, PDFs, Word and text documents, and WhatsApp exports. Android shares can be used to bring supported material into the app.
+- **Offline-oriented processing:** core capture, transcription, indexing, and task-review flows are designed to work on device, subject to the required models and device capabilities.
+- **Tamil and English retrieval:** hybrid semantic and lexical search supports Tamil/English material, including OCR-tolerant matching and normalized Tanglish-friendly tokens.
+- **Task and schedule management:** organize work by status and due date, review proposed time blocks, and check calendar conflicts before confirming a write.
+- **Local AI assistance:** optional on-device embedding and instruction-model components help retrieve and structure evidence; outputs remain subject to validation and human review.
+
+## Workflow
 
 ```text
-Capture or import
-  → OCR, decode or transcribe on device
-  → Extract action candidates
-  → Classify sensitivity and urgency
-  → Index with EmbeddingGemma
-  → Ground dates, times, people and locations in source evidence
-  → Review and approve one action
-  → Create a task
-  → Confirm calendar scheduling
+Capture or import a source
+        ↓
+Extract text or transcription on device
+        ↓
+Identify candidate actions and supporting evidence
+        ↓
+Retrieve related material and validate extracted fields
+        ↓
+Review, edit, approve, delegate, or reject
+        ↓
+Create a task; propose calendar changes separately
 ```
 
-The application is designed for Samsung Galaxy Ultra-class phones and works offline for its core capture, transcription, indexing and task-review flows.
+Sources remain associated with their evidence. Semantic retrieval and model output are aids to review, not authorization to create official actions. Calendar changes require explicit confirmation.
 
-## What the app handles
+## Privacy and safety
 
-Psychiatry HOD Desk brings together the material that normally arrives through separate channels:
+The application includes privacy-oriented controls such as consent settings, redaction of phone numbers and email addresses, sensitivity classification, encrypted database access using Android Keystore-backed key handling, configurable retention, and audit entries for important workflow transitions. Sensitive clinical or special-category material is excluded from ordinary semantic search according to the app's privacy rules.
 
-- WhatsApp exported chats and copied official messages
-- Call recordings and audio transcripts, including Tamil-first speech
-- Screenshots and camera photographs of documents or slides
-- PDFs, Word files and plain-text official orders
-- Gmail attachments shared into the Android app
-- Meetings, appointments, teaching schedules, duty rosters and follow-ups
+These controls do not replace a security assessment. Before using real sensitive data, review the implementation and deployment configuration, validate behavior on the intended device fleet, and establish institution-approved access, retention, backup, key recovery, and incident-response procedures. Do not commit credentials, private model files, user data, or database keys.
 
-Every imported source remains linked to its original evidence. The app does not silently create tasks from a semantic match or an unverified model output.
+The app must not be used as an autonomous clinical decision-maker. A qualified human must review official actions, schedules, and any information that could affect patient care.
 
-## Main UI
+## Technology
 
-The app uses an iOS-style design language (grouped inset lists, squircle controls, a floating tab bar) with five tabs and a separate Capture button:
+- Kotlin and Android Gradle Plugin
+- Jetpack Compose and Material 3
+- Room, SQLCipher, and Android Keystore-backed key handling
+- On-device OCR and document extraction
+- Vosk and Whisper-based audio transcription dependencies
+- LiteRT-LM and EmbeddingGemma-based local model integration
 
-| Tab | Purpose |
-|---|---|
-| **Today** | Morning brief: what must be done today, today's schedule including fixed clinical time, review and waiting counts |
-| **Review** | Evidence-first decision queue: each field is checked against the source, then Approve, Edit, Delegate or Reject |
-| **Tasks** | Mine / Delegated / Done, grouped by Overdue, Today, This Week, Later; full-screen task detail with history |
-| **Calendar** | Week strip and hour timeline; Plan My Day and Protect Time propose blocks, show clashes, and write only after confirmation |
-| **Library** | Hybrid Tamil/English search with "why matched" reasons and multi-select |
+The Android application module is `app`; the application ID is `com.hoddesk.app`. The current Android configuration uses `minSdk 26`, `targetSdk 35`, and `compileSdk 35`. See the Gradle files for the exact plugin and dependency versions.
 
-Settings opens from the avatar on Today. Deletes can be undone for 6 seconds. UI code lives in `app/src/main/java/com/hoddesk/app/ui/` (`theme/` tokens and `SquircleShape`, `components/`, `screens/`).
+## Requirements
 
-## Intelligence pipeline
+- Android Studio or a compatible Gradle environment
+- JDK 17
+- Android SDK platform 35 and platform tools
+- Android device or emulator (a physical target device is recommended for validating local models, audio, and calendar behavior)
+- Gradle wrapper included in the repository
 
-### Source processing
+## Build and test
 
-Each source passes through the appropriate local adapter:
+From the repository root, run the unit tests and assemble the debug APK:
 
-- **Images:** on-device OCR with the original URI retained.
-- **Audio:** M4A/AAC decoding to 16 kHz PCM WAV, followed by offline Tamil-first transcription.
-- **Documents:** PDF, Word and text extraction with source and section context.
-- **WhatsApp:** plain-text and ZIP export parsing with message context.
-
-### Action extraction
-
-The extractor looks for official-work cues such as:
-
-- attend, join, submit, send, review, approve, collect and report
-- meeting, appointment, conference, Zoom, Teams and ward duties
-- dates, times, venues, officials and document numbers
-- deadlines, follow-ups, delegation and pending responses
-
-Candidates retain their original evidence and are consolidated when the same action appears across multiple sources.
-
-### EmbeddingGemma
-
-EmbeddingGemma is used for on-device semantic indexing and retrieval. The current implementation includes:
-
-- Versioned task-steered prompt registry
-- Source and chunk embeddings
-- Vector dimension, norm, NaN and collapse validation
-- Model and prompt fingerprints
-- Index-health inspection for stale or invalid vectors
-- Semantic search across source chunks
-- Hybrid retrieval combining semantic similarity with:
-  - exact phrases
-  - document numbers
-  - OCR-tolerant matching
-  - Tamil character n-grams
-  - normalized Tanglish-friendly tokens
-- Duplicate, related and explicit supersession relationships
-
-The search layer is retrieval and ranking infrastructure. It does not independently authorize tasks or calendar writes.
-
-### Local instruction reasoning
-
-When an approved LiteRT-LM instruction model is installed, the app can reason over retrieved evidence and return structured fields:
-
-```json
-{
-  "action": "Attend DME review",
-  "category": "meeting",
-  "date": "19 September 2026",
-  "time": "2 PM",
-  "location": "Erode Collectorate",
-  "people": ["DME"],
-  "confidence": 0.91,
-  "ambiguities": [],
-  "citations": ["Attend DME review at 2 PM in Erode Collectorate"]
-}
+```bash
+./gradlew :app:testDebugUnitTest :app:packageDebug
 ```
 
-The validator rejects malformed JSON, missing citations, unsupported confidence values and fields that cannot be grounded in the cited evidence. Unsupported fields are cleared and returned as clarification requirements.
-
-## Trust and safety controls
-
-### Human approval
-
-The workflow is intentionally review-first:
-
-1. Source appears in Inbox.
-2. The user opens Review insight.
-3. Evidence, extracted fields, confidence and ambiguity are inspected.
-4. One action is approved.
-5. Only then is a task created.
-
-### Calendar safety
-
-Calendar writes are proposals first. Existing overlapping events are detected and shown before explicit confirmation. The app never silently overwrites a provider event.
-
-### Clinical privacy
-
-The privacy layer supports:
-
-- Global consent before sensitive imports
-- Separate consent for calls, messages, screenshots/camera and documents/Gmail
-- Phone and email redaction before storage and indexing
-- Sensitivity tiers, with clinical/special content excluded from ordinary semantic search
-- Keystore-backed encrypted database access
-- Retention policy configuration
-- Append-only audit entries for important workflow transitions
-
-Clinical deployment still requires institutional security, ethics and legal review before connecting sensitive production sources.
-
-## Settings surface
-
-The Settings experience includes:
-
-- **Privacy & Data:** consent, redaction, source locks and retention
-- **On-Device AI:** semantic search, Tamil speech, image reading, local reasoning model and technical details
-- **Activity Log:** encrypted audit history with export to a user-chosen file
-- **How to Import:** WhatsApp, screenshots, camera, calls, documents and Gmail guidance
-- **Department Profile:** fixed clinical time (OPD, ward rounds, ECT, teaching), team, venues and travel time, authority order
-- **Calendar:** destination calendar, working hours and the share of the day kept free
-- **Clinical Vault:** clinical and special-category items, opened with the device screen lock
-- **Planned:** notification scheduling (morning brief, interruptions, meeting prep) and battery-aware background processing
-
-## Project structure
-
-```text
-app/src/main/java/com/hoddesk/app/
-├── calendar/       Calendar provider scheduling and conflict checks
-├── data/           Room entities, DAO, migrations and encrypted database
-├── evaluation/     CER, WER, Recall@K and evaluation helpers
-├── imports/        OCR, document, WhatsApp and audio adapters
-├── privacy/        Consent, redaction, sensitivity and database key handling
-├── reasoning/      Local instruction-model storage, prompts and grounding
-├── repository/     Workflow persistence and action consolidation
-├── scheduling/     Smart time-block proposals
-├── semantic/       EmbeddingGemma runtime, prompts, integrity and retrieval
-├── triage/         Official-work relevance and urgency scoring
-├── viewmodel/      Compose-facing state and operations
-└── workflow/       Reducer and workflow state transitions
-```
-
-## Build requirements
-
-- Windows, macOS or Linux
-- Android Studio or the bundled Gradle wrapper
-- JDK compatible with Gradle 8.14.3
-- Android SDK with platform tools and API 35 installed
-- A connected Android device for device validation
-
-The repository is:
-
-```text
-https://github.com/Kasi72/HOD-desk
-```
-
-Build the debug APK from the project root:
+On Windows PowerShell, use the wrapper batch file:
 
 ```powershell
-./gradlew.bat :app:testDebugUnitTest :app:packageDebug --offline
+.\gradlew.bat :app:testDebugUnitTest :app:packageDebug
 ```
 
-The APK is generated at:
+To run only unit tests:
+
+```bash
+./gradlew :app:testDebugUnitTest
+```
+
+The debug APK is written to:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-If the build machine has limited C: drive space, place Gradle temporary files on another drive:
+If dependency artifacts are already cached and an offline build is needed, append `--offline` to the Gradle command. Builds may otherwise require network access to resolve dependencies. Instrumentation and real-device validation should be run separately where relevant; a successful unit build alone does not verify device behavior.
 
-```powershell
-$env:TEMP = "D:\gradle-tmp"
-$env:TMP = "D:\gradle-tmp"
-./gradlew.bat --no-daemon `
-  "-Djava.io.tmpdir=D:\gradle-tmp" `
-  "-Dorg.gradle.jvmargs=-Xmx768m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC" `
-  "-Dorg.gradle.workers.max=1" `
-  :app:testDebugUnitTest :app:packageDebug --offline
+## Install on a connected device
+
+After building, enable USB debugging, authorize the connected device, and install the debug APK with Android Debug Bridge:
+
+```bash
+adb devices
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Testing
+Use a non-production device and non-sensitive test data unless the deployment has been formally approved.
 
-The unit suite covers:
+## Project layout
 
-- Ingest → review → approve → schedule → complete reducer flow
-- Tamil and temporal cue parsing
-- Sensitivity classification and clinical filtering
-- Action extraction and consolidation
-- Field-level citation grounding
-- Embedding vector integrity and index health
-- Hybrid semantic/lexical retrieval
-- Duplicate, related and superseding-source detection
-- Evaluation metrics
+```text
+app/src/main/java/com/hoddesk/app/
+├── calendar/       Calendar provider scheduling and conflict checks
+├── data/           Room entities, DAOs, migrations, and encrypted database
+├── evaluation/     Evaluation metrics and helpers
+├── imports/        OCR, documents, WhatsApp, and audio adapters
+├── privacy/        Consent, redaction, sensitivity, and key handling
+├── reasoning/      Local instruction-model prompts and grounding
+├── repository/     Workflow persistence and action consolidation
+├── scheduling/     Time-block proposals
+├── semantic/       Embeddings, integrity checks, and retrieval
+├── triage/         Relevance and urgency scoring
+├── viewmodel/      Compose-facing state and operations
+└── workflow/       Workflow state transitions
 
-Run the tests with:
-
-```powershell
-./gradlew.bat :app:testDebugUnitTest --offline
+docs/               Design notes, implementation plans, and workflows
+tools/              Development and device-validation utilities
 ```
 
-Before a clinical pilot, add Compose UI tests and a real Samsung device pass covering:
+## Models
 
-- Offline Tamil M4A transcription
-- Screenshot and camera OCR
-- WhatsApp ZIP import
-- Calendar provider conflicts
-- Reboot recovery of encrypted Room storage
-- Battery impact during transcription and indexing
-- Permission denial and privacy-scope changes
+Large model files are provisioned separately from the APK where possible. Model URLs, approved checksums, and Gradle property overrides are documented in the app build configuration and `gradle.properties`. Verify the origin, revision, checksum, license, and deployment approval of every model artifact before use. Model files must not be committed unless their licenses and repository policy explicitly permit it.
 
-## Installing on a connected phone
+## Versioning and releases
 
-```powershell
-$adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
-& $adb devices
-& $adb install -r .\app\build\outputs\apk\debug\app-debug.apk
-```
+The project follows [Semantic Versioning 2.0.0](https://semver.org/):
 
-The device must show as `device`, not `unauthorized`. Unlock the phone, enable USB debugging and approve the RSA prompt when requested.
+- **MAJOR** (`X.0.0`): incompatible changes to workflows, data, or deployment behavior.
+- **MINOR** (`3.X.0`): backward-compatible features and workflow improvements.
+- **PATCH** (`3.0.X`): backward-compatible fixes and refinements.
 
-## Model packaging
+The release version is set in `app/build.gradle.kts` using `versionName` and Android's integer `versionCode`. Keep them synchronized for every release. This project encodes the version as `MAJOR × 1,000,000 + MINOR × 1,000 + PATCH`; for example, `3.0.0` maps to `3000000`. Increment `versionCode` for every published Android build, including prereleases, and never reuse a published code.
 
-The application keeps large model files outside the APK where possible. The production deployment should package or provision:
+Record user-visible changes under an `[Unreleased]` heading in [`CHANGELOG.md`](CHANGELOG.md). When releasing, move those entries into a dated version section, update both Gradle version fields, and publish a Git tag in the form `vMAJOR.MINOR.PATCH` (for example, `v3.0.0`). Release notes should summarize notable changes, fixes, and any migration or deployment requirements. The current documented baseline is **3.0.0**; see the changelog for its documented feature set.
 
-- The approved EmbeddingGemma mobile runtime and tokenizer/tensor contract
-- The verified EmbeddingGemma model export
-- The approved instruction-tuned LiteRT-LM model
-- Model checksums and a deployment manifest
+## Contributing
 
-Model files must be obtained under their applicable licenses and approved for the intended government/clinical deployment. Do not commit private tokens, gated model files, database keys or user source data to Git.
+Contributions should include a clear description of the problem and change, focused tests where practical, and documentation updates for user-visible behavior. Before submitting a change, run the relevant Gradle tests and review privacy, evidence-grounding, and human-confirmation behavior if the change affects imports, model output, task creation, or calendar writes.
 
-## Versioning
+## License
 
-The project uses:
+No license is currently declared in this repository. Unless the project owner adds a license, all rights are reserved and reuse, redistribution, and modification are not granted by default. Third-party dependencies and model assets remain subject to their own licenses.
 
-- **Patch:** bug fixes, tests and visual refinements
-- **Minor:** backward-compatible feature additions or workflow improvements
-- **Major:** architectural, schema or workflow changes that require migration or deployment review
+## Repository
 
-The current source line contains the implemented workflow, privacy, semantic retrieval, grounding, consolidation and Settings layers. Check the APK filename and `app/build.gradle.kts` for the exact version.
-
-## Deployment principles
-
-Psychiatry HOD Desk is an administrative workflow assistant. It should not be used as an autonomous clinical decision-maker. Human review remains required for official actions, schedules, patient-related content and any information that could affect care, staffing or government reporting.
-
-Before production deployment:
-
-1. Complete institutional legal, ethics and information-security review.
-2. Define retention and backup policy.
-3. Approve the model files and license terms.
-4. Run the evaluation set for Tamil, Tanglish, dates, numbers, names and locations.
-5. Validate the device build on the target Samsung fleet.
-6. Document rollback, key recovery and incident procedures.
-
-## Related documentation
-
-- [Complete UI walkthrough](Psychiatry-HOD-Desk-UI-Walkthrough.md)
-- `app/src/main/java/com/hoddesk/app/semantic/` — embedding and retrieval implementation
-- `app/src/main/java/com/hoddesk/app/reasoning/` — local reasoning and evidence grounding
-- `app/src/main/java/com/hoddesk/app/privacy/` — consent, redaction and sensitivity controls
+[https://github.com/Kasi72/HOD-desk](https://github.com/Kasi72/HOD-desk)
